@@ -1,45 +1,18 @@
-# Le T3 Code de Melvyn
+# T3 Okcid
 
-Ma version de [T3 Code](https://github.com/pingdotgg/t3code), l'app open source de Theo qui pilote Claude Code et Codex avec tes abonnements. Même app, mon interface.
+Version personnelle et **non officielle**, basée sur le code source de T3 Code. Elle n'est ni affiliée à T3 Tools, Inc., ni approuvée ou maintenue par eux.
 
-## Ce qui change
+- Code d'origine : [pingdotgg/t3code](https://github.com/pingdotgg/t3code), licence MIT (voir `LICENSE`).
+- Interface de départ : [Melvynx/t3code-custom](https://github.com/Melvynx/t3code-custom).
+- Ajouts : un bouton « New Claude session » dans la barre latérale, une version Linux séparée de l'app officielle, un thème au texte plus clair.
 
-- Barre latérale : une ligne par chat, logo du modèle, statut en icône, archive au survol, projets vides masqués.
-- Sous-chats : `/sous-chat` lance plusieurs chats, rangés en arbre sous leur parent.
-- Zone de message compacte, avec le modèle, l'effort et les permissions juste en dessous.
-- Icônes Phosphor, thème sombre façon Claude Code, onglets du navigateur façon Chrome.
-- Images lues par l'agent affichées dans la conversation.
+## Construire sous Linux (Debian, Kali)
 
-## Installer
-
-Il faut un Mac, [Node.js](https://nodejs.org) 22 ou plus récent, Git, et Claude Code ou Codex déjà connecté.
-
-Colle ce prompt dans Claude Code ou Codex :
-
-```text
-Installe le T3 Code de Melvyn sur mon Mac.
-
-1. Vérifie que je suis sur macOS, que Git est installé et que Node.js est en version 22 ou plus. S'il manque quelque chose, dis-moi quoi et demande-moi avant de l'installer.
-2. Clone https://github.com/Melvynx/t3code-custom dans ~/t3code-melvyn avec `git clone --depth 1`. Si le dossier existe déjà, ne supprime rien : regarde ce que c'est et demande-moi.
-3. Lis melvyn/README.md et melvyn/install.sh, puis résume-moi en 3 lignes ce que le script va faire.
-4. Lance `melvyn/install.sh` depuis le dossier cloné. L'installation prend plusieurs minutes : laisse-la finir. En cas d'erreur, corrige la cause sur ma machine, sans toucher à mon T3 Code officiel ni à ~/.t3.
-5. Ouvre « T3 Code Melvyn » dans Applications et guide-moi pour connecter Claude ou Codex.
-6. Vérifie avec moi que le thème sombre est actif et que `/sous-chat` apparaît quand je tape `/`.
-
-Ensuite, demande-moi ce que je veux changer dans l'interface et modifie le code du dossier cloné pour moi.
-```
-
-Ou à la main :
+Il faut Node.js 26.15.1 et le `.deb` officiel de la version indiquée dans `okcid/BASE`.
 
 ```bash
-git clone --depth 1 https://github.com/Melvynx/t3code-custom ~/t3code-melvyn
-cd ~/t3code-melvyn && melvyn/install.sh
+okcid/build-web.sh
+okcid/build-linux.sh T3-Code-0.1.18-amd64.deb apps/web/dist ~/.local/opt/t3-okcid
 ```
 
-L'app s'installe à côté du T3 Code officiel, avec ses propres données dans `~/.t3-personal`. Détails et mise à jour : [melvyn/README.md](../melvyn/README.md).
-
-Sur Windows ou Linux, l'installateur ne marche pas. Tu peux importer [le thème](../melvyn/themes/claude-code.json) dans le T3 Code officiel avec Settings → Appearance → Add theme.
-
-## Licence
-
-MIT, comme [T3 Code](../README.md), créé par T3 Tools Inc. Ce repo est une version personnelle, sans lien officiel avec eux.
+Les données de l'app sont dans `~/.t3-personal`. Le thème et les réglages de départ sont dans `okcid/themes` et `okcid/settings`.

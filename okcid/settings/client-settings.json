@@ -9,7 +9,7 @@
   "browserLinkTarget": "app",
   "browserSearchEngine": "duckduckgo",
   "confirmQuit": "hold",
-  "confirmThreadArchive": false,
+  "confirmThreadArchive": true,
   "threadDetailsItems": {
     "machineLoad": true,
     "context": true,

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Build the web interface of this checkout into apps/web/dist. Needs the Node.js of package.json in PATH.
-# Used by install.sh when nothing is prebuilt, and by .github/workflows/melvyn-build.yml.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # Without this, Corepack waits for a "y" that an agent never sees.

@@ -283,3 +283,18 @@ export function resolveProjectDefaultProviderModelSelection(
   const model = entry ? getDefaultProviderInstanceModel(providers, entry.instanceId) : undefined;
   return entry && model ? { instanceId: entry.instanceId, model } : null;
 }
+
+/** The first usable account of one driver, on its default model. Null when none is usable. */
+export function resolveDriverModelSelection(
+  providers: ReadonlyArray<ServerProvider>,
+  settings: ServerSettings,
+  projectId: ProjectId | null,
+  driverKind: ProviderDriverKind,
+): ModelSelection | null {
+  const entries = providerInstanceEntriesFor(providers, settings, projectId).filter(
+    (entry) => entry.driverKind === driverKind,
+  );
+  const entry = resolveSelectableProviderInstanceEntry(entries, undefined);
+  const model = entry ? getDefaultProviderInstanceModel(providers, entry.instanceId) : undefined;
+  return entry && model ? { instanceId: entry.instanceId, model } : null;
+}

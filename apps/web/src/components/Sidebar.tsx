@@ -101,6 +101,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { ChevronDownIcon, ListFilterIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   memo,
@@ -191,7 +192,7 @@ import {
 } from "../state/entities";
 import { usePagePanelRef } from "../state/pagePanel";
 import { environmentPresentations } from "../state/presentation";
-import { primaryServerKeybindingsAtom } from "../state/server";
+import { environmentServerConfigsAtom, primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
@@ -265,7 +266,10 @@ import { SidebarPointerSensor } from "./Sidebar.pointer";
 import { createSidebarListMotion } from "./Sidebar.motion";
 import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
 import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
-import { deriveProviderEntriesByEnvironment } from "../providerInstances";
+import {
+  deriveProviderEntriesByEnvironment,
+  resolveDriverModelSelection,
+} from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
   resolveSidebarRouteReveal,
@@ -435,6 +439,7 @@ function SidebarSortableContext({
 }
 
 const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
+const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
 const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
 const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 
@@ -3993,6 +3998,45 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     openCommandPalette({ open: "new-thread-in" });
   };
 
+  // Opens a chat on Claude in the current project, whatever model the last chat used.
+  const handleNewClaudeThreadClick = () => {
+    const contextRef = resolveThreadActionProjectRef({
+      activeDraftThread: newThreadContext.activeDraftThread,
+      activeThread: newThreadContext.activeThread ?? undefined,
+      defaultProjectRef: newThreadContext.defaultProjectRef,
+      handleNewThread,
+    });
+    if (isMobile) setOpenMobile(false);
+    if (!contextRef) {
+      openCommandPalette({ open: "new-thread-in" });
+      return;
+    }
+    const projectRef = readNewThreadProjectRef(contextRef);
+    const config = appAtomRegistry.get(environmentServerConfigsAtom).get(projectRef.environmentId);
+    const selection = config
+      ? resolveDriverModelSelection(
+          config.providers,
+          config.settings,
+          projectRef.projectId,
+          CLAUDE_DRIVER,
+        )
+      : null;
+    if (!selection) {
+      toastManager.add({
+        type: "error",
+        title: gt`Claude is not connected`,
+        description: gt`Check Claude in Settings → Providers, then try again.`,
+      });
+      return;
+    }
+    void handleNewThread(projectRef).then((opened) => {
+      if (!opened) return;
+      useComposerDraftStore
+        .getState()
+        .setModelSelection(opened.draftId, selection, { replaceOptions: true });
+    });
+  };
+
   const newThreadShortcutLabel =
     shortcutLabelForCommand(keybindings, "chat.new") ??
     (canReuseCurrentProject ? shortcutLabelForCommand(keybindings, "chat.newLocal") : undefined);
@@ -4051,6 +4095,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 />
               }
               onNewThread={handleNewThreadClick}
+              onNewClaudeThread={handleNewClaudeThreadClick}
               newThreadDisabled={projects.length === 0}
               newThreadShortcutLabel={newThreadShortcutLabel}
               newThreadInProjectShortcutLabel={newThreadInProjectShortcutLabel}

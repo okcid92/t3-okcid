@@ -1,5 +1,6 @@
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyProviderInstanceSettings,
@@ -7,6 +8,7 @@ import {
   getDefaultProviderInstanceModel,
   isProviderInstancePickerReady,
   resolveDefaultProviderModelSelection,
+  resolveDriverModelSelection,
   resolveProviderInstanceInitials,
   resolveSelectableProviderInstance,
 } from "./providerInstances";
@@ -375,5 +377,33 @@ describe("resolveProviderInstanceInitials", () => {
       "BO",
       "BA",
     ]);
+  });
+});
+
+describe("resolveDriverModelSelection", () => {
+  const claude = ProviderDriverKind.make("claudeAgent");
+  const codex = provider({
+    provider: ProviderDriverKind.make("codex"),
+    instanceId: "codex",
+    models: [model("gpt-5.6", false, true)],
+  });
+
+  it("picks Claude's default model when another provider comes first", () => {
+    const providers = [
+      codex,
+      provider({
+        provider: claude,
+        instanceId: "claudeAgent",
+        models: [model("claude-haiku-5-5"), model("claude-opus-5-6", false, true)],
+      }),
+    ];
+    expect(resolveDriverModelSelection(providers, DEFAULT_SERVER_SETTINGS, null, claude)).toEqual({
+      instanceId: "claudeAgent",
+      model: "claude-opus-5-6",
+    });
+  });
+
+  it("never falls back to another provider", () => {
+    expect(resolveDriverModelSelection([codex], DEFAULT_SERVER_SETTINGS, null, claude)).toBeNull();
   });
 });
