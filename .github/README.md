@@ -4,7 +4,7 @@ Version personnelle et **non officielle**, basée sur le code source de T3 Code.
 
 - Code d'origine : [pingdotgg/t3code](https://github.com/pingdotgg/t3code), licence MIT (voir `LICENSE`).
 - Interface de départ : [Melvynx/t3code-custom](https://github.com/Melvynx/t3code-custom).
-- Ajouts : un bouton « New Claude session » dans la barre latérale, une version Linux séparée de l'app officielle, un thème au texte plus clair.
+- Ajouts : un bouton « New Claude session » dans la barre latérale, une version Linux séparée de l'app officielle, un thème au texte plus clair, un nom et un logo propres (`okcid/brand.mjs`, `okcid/logo`).
 
 ## Construire sous Linux (Debian, Kali)
 
