@@ -1,3 +1,4 @@
+import { isToolCallVisibility, TOOL_CALL_VISIBILITY_LABELS } from "../../toolCallVisibility";
 import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
@@ -1662,15 +1663,6 @@ export function ChatSettingsPanel() {
     </SettingsPageContainer>
   );
 }
-
-const TOOL_CALL_VISIBILITY_LABELS: Record<ToolCallVisibility, string | Msg> = {
-  showAll: msg("Show all"),
-  hideSuccessful: msg("Hide successful"),
-  hideAll: msg("Hide all"),
-  zen: msg({ context: "tool call visibility" })`Zen`,
-};
-
-const isToolCallVisibility = Schema.is(ToolCallVisibility);
 
 function ToolCallVisibilityRow() {
   const messages = useMessages();

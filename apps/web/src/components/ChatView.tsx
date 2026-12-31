@@ -205,6 +205,7 @@ import { useStore } from "zustand";
 import { shallow } from "zustand/vanilla/shallow";
 import { useShallow } from "zustand/react/shallow";
 import {
+  atomCommandFailureMessage,
   isAtomCommandInterrupted,
   mapAtomCommandResult,
   runAtomCommand,
@@ -398,6 +399,7 @@ import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
+import { AgentToolsMenu } from "./chat/AgentToolsMenu";
 import { ChatHeader } from "./chat/ChatHeader";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
@@ -4063,6 +4065,38 @@ export default function ChatView(props: ChatViewProps) {
     runShellCommand: runSideChatShellCommandStable,
   };
 
+  // The server moves a running command to the background when a message steers the turn.
+  const moveToBackground = async () => {
+    if (!activeThread) return;
+    const result = await startThreadTurn({
+      environmentId,
+      input: {
+        threadId: activeThread.id,
+        message: {
+          messageId: newMessageId(),
+          role: "user",
+          text: gt`Keep the running command in the background, continue with what you can do meanwhile, and tell me when it finishes.`,
+          attachments: [],
+        },
+        runtimeMode,
+        interactionMode: activeThread.interactionMode,
+        dispatchMode: "steer",
+      },
+    });
+    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not send the message`,
+        description: atomCommandFailureMessage(result, messages),
+      });
+    }
+  };
+  const moveToBackgroundStable = useStableCallback(() => void moveToBackground());
+  const compactNowStable = useStableCallback(onCompactContext);
+  const insertFromAgentToolsStable = useStableCallback((text: string) => {
+    composerRef.current?.insertTextAtEnd(text, { ensureLeadingBoundary: true });
+    scheduleComposerFocusStable();
+  });
   if (!activeThread) {
     return embedded ? null : <NoActiveThreadState />;
   }
@@ -4148,6 +4182,20 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
+      leadingControl={
+        <AgentToolsMenu
+          environmentId={environmentId}
+          cwd={gitCwd}
+          provider={activeProviderStatus}
+          working={isWorking}
+          canMoveToBackground={isServerThread && isWorking && canSteer}
+          canCompact={isServerThread && !compactDisabled && !isWorking}
+          onMoveToBackground={moveToBackgroundStable}
+          onCompact={compactNowStable}
+          onInsert={insertFromAgentToolsStable}
+          onToggleTerminal={toggleTerminalVisibilityStable}
+        />
+      }
       showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
     />
   );
@@ -4224,7 +4272,7 @@ export default function ChatView(props: ChatViewProps) {
             {isElectron && rightPanelControlsAtRoot ? (
               <span
                 aria-hidden
-                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+                className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-36 [-webkit-app-region:no-drag]"
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
