@@ -4,7 +4,7 @@ import { TERMINAL_PALETTES, terminalOutputSpans } from "@t3tools/shared/terminal
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
 import { T, Var, useGT, useMessages } from "gt-react";
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { InlineButton } from "../ui/button";
@@ -49,6 +49,8 @@ export function CommandOutputPanel(props: {
   readonly itemId: TurnItemId;
   readonly resizable?: "compact" | "full";
   readonly source?: TurnItemSource["commandOutput"] | undefined;
+  /** Shown while a running command has printed nothing. */
+  readonly silentLabel?: ReactNode;
 }) {
   const input = { threadId: props.threadId, itemId: props.itemId };
   const { data, error } = useEnvironmentQuery<CommandOutputView, unknown>(
@@ -56,6 +58,26 @@ export function CommandOutputPanel(props: {
       ? props.source(input)
       : orchestrationEnvironment.v2.commandOutput({ environmentId: props.environmentId, input }),
   );
+  return (
+    <CommandOutputText
+      resizable={props.resizable}
+      data={data}
+      error={error}
+      silentLabel={props.silentLabel}
+    />
+  );
+}
+
+export function CommandOutputText({
+  data,
+  error,
+  ...props
+}: {
+  readonly resizable?: "compact" | "full" | undefined;
+  readonly data: CommandOutputView | null;
+  readonly error: string | null;
+  readonly silentLabel?: ReactNode;
+}) {
   const [height, setHeight] = useState<number>();
   const scrollRef = useRef<HTMLDivElement>(null);
   const followRef = useRef(true);
@@ -85,7 +107,12 @@ export function CommandOutputPanel(props: {
         </div>
       );
     }
-    return data.running ? null : (
+    if (data.running) {
+      return props.silentLabel ? (
+        <div className="text-muted-foreground italic">{props.silentLabel}</div>
+      ) : null;
+    }
+    return (
       <div className="text-muted-foreground italic">
         <T>No output.</T>
       </div>

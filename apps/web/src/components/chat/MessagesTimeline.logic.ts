@@ -1839,6 +1839,40 @@ export function liveAnswerPreview(entries: ReadonlyArray<TimelineEntry>): string
   return null;
 }
 
+export interface LiveCommand {
+  readonly itemId: TurnItemId;
+  readonly threadId: ThreadId;
+  readonly command: string;
+}
+
+const MAX_LIVE_COMMANDS = 3;
+
+/** A run's running commands, or its last one: most end before their output can be read. */
+export function liveCommands(
+  entries: ReadonlyArray<TimelineEntry>,
+  runId: RunId,
+): ReadonlyArray<LiveCommand> {
+  const running: Array<LiveCommand> = [];
+  let last: LiveCommand | undefined;
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index]!;
+    if (entry.kind === "message" && entry.message.role === "user") break;
+    if (entry.kind !== "work" || entry.entry.runId !== runId) continue;
+    const projected = entry.entry.projectedItem;
+    // Its text is empty while the agent is still writing the call.
+    if (projected?.item.type !== "command_execution" || !projected.item.input.trim()) continue;
+    const command = {
+      itemId: projected.sourceItemId,
+      threadId: projected.sourceThreadId,
+      command: projected.item.input,
+    };
+    last ??= command;
+    if (isOrchestrationV2WorkActive(projected.item.status)) running.unshift(command);
+    if (running.length === MAX_LIVE_COMMANDS) break;
+  }
+  return running.length > 0 ? running : last ? [last] : [];
+}
+
 /** Reads entries before tool visibility filters them, so hidden newer parent work still counts. */
 function runningSubagentsAtRunTail(entries: ReadonlyArray<TimelineEntry>, runId: RunId): number {
   const items: Array<OrchestrationV2ProjectedTurnItem["item"]> = [];

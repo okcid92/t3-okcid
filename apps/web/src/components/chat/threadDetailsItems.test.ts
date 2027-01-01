@@ -61,6 +61,7 @@ describe("thread details items", () => {
     ).toEqual([
       "relationships",
       "tasks",
+      "roadmap",
       "usage",
       "context",
       "machineLoad",
@@ -85,7 +86,7 @@ describe("thread details items", () => {
       moveThreadDetailsBlock(
         resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
         "usage",
-        "tasks",
+        "roadmap",
       ),
     ).toEqual([]);
     expect(moveThreadDetailsBlock(order, "environment", "workspace").slice(0, 2)).toEqual([

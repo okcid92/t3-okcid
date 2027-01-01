@@ -49,7 +49,6 @@ import {
   type TimelineWorkEntry,
   type TimelineRow,
 } from "./timelineRowContext";
-import { LiveCommandOutput } from "./LiveCommandOutput";
 import { ProviderStartingIcon } from "./ProviderStartingIcon";
 import { TimelineRowTimestamp, ActivityShimmerOverlay } from "./TimelineRowParts";
 import {
@@ -795,7 +794,6 @@ export function LiveWorkEntryTimelineRow({
           active={row.active}
         />
       </button>
-      {row.active && !row.expanded ? <LiveCommandOutput entry={row.entry} /> : null}
     </>
   );
 }

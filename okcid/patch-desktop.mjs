@@ -32,6 +32,7 @@ patch("boot.cjs", (text) =>
     'require("./relations.cjs");',
     'require("./contributions.cjs");',
     'require("./context.cjs");',
+    'require("./background-output.cjs");',
     text,
   ].join("\n"),
 );
@@ -48,10 +49,20 @@ NodeFS.copyFileSync(
 );
 // What fills a Claude thread's context.
 NodeFS.copyFileSync(NodePath.join(here, "desktop/context.cjs"), NodePath.join(dir, "context.cjs"));
+// Live output of Claude's background commands.
+NodeFS.copyFileSync(
+  NodePath.join(here, "desktop/background-output.cjs"),
+  NodePath.join(dir, "background-output.cjs"),
+);
 patch(
   "preload.cjs",
   (text) =>
-    ["preload-subchat.cjs", "preload-contributions.cjs", "preload-context.cjs"]
+    [
+      "preload-subchat.cjs",
+      "preload-contributions.cjs",
+      "preload-context.cjs",
+      "preload-background-output.cjs",
+    ]
       .map((name) => NodeFS.readFileSync(NodePath.join(here, "desktop", name), "utf8"))
       .join("") + text,
 );

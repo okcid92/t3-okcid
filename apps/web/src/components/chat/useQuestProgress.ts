@@ -63,14 +63,15 @@ export function useQuestProgress(environmentId: EnvironmentId | null) {
     writeLocalStorageValue(PROGRESS_STORAGE_KEY, days, NO_DAYS, ProgressDays);
   }, [days]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Usage is read on demand, so timers keep the quests moving while the window is visible.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Usage is read on demand, so timers keep the quests moving.
   useEffect(() => {
     if (hiddenThread) return;
     const whenVisible = (run: () => void) => () => {
       if (document.visibilityState === "visible") run();
     };
     const timer = setInterval(whenVisible(refresh), REFRESH_MS);
-    const todayTimer = setInterval(whenVisible(refreshToday), REFRESH_TODAY_MS);
+    // Also while the window is hidden: that is when a finished quest needs a notification.
+    const todayTimer = setInterval(refreshToday, REFRESH_TODAY_MS);
     return () => {
       clearInterval(timer);
       clearInterval(todayTimer);

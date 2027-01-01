@@ -194,12 +194,26 @@ export const sortQuests = (quests: readonly Quest[]) =>
     (a, b) => Number(a.done) - Number(b.done) || b.current / b.target - a.current / a.target,
   );
 
-/** `known` is null the first time: what was already done then is history, not news. */
-export function questAnnouncements(known: readonly string[] | null, quests: readonly Quest[]) {
-  const done = quests.filter((quest) => quest.done);
+/** `known` is null the first time: then only today's quests are news. */
+export function questAnnouncements(
+  known: readonly string[] | null,
+  days: ProgressDays,
+  today: string,
+) {
+  const daily = dailyQuests(days, today);
+  const weekly = weeklyQuests(days, today);
+  const sets = [
+    { id: `${today}:all`, period: "day" as const, quests: daily },
+    { id: `week-${weekOf(today)[0]}:all`, period: "week" as const, quests: weekly },
+  ].filter((set) => set.quests.every((quest) => quest.done));
+  const isFresh = ({ id }: { readonly id: string }) =>
+    known === null ? id.startsWith(today) : !known.includes(id);
+  const done = [...daily, ...weekly].filter((quest) => quest.done);
   return {
-    fresh: known === null ? [] : done.filter((quest) => !known.includes(quest.id)),
-    announced: done.map((quest) => quest.id),
+    fresh: done.filter(isFresh),
+    /** Periods whose last quest was just finished. */
+    completed: sets.filter(isFresh).map((set) => set.period),
+    announced: [...done, ...sets].map(({ id }) => id),
   };
 }
 

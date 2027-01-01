@@ -1,3 +1,4 @@
+import { latestRoadmapPath } from "./chat/roadmap.logic";
 import {
   composerRequiresModifier,
   composerShortcutEmpty,
@@ -4228,6 +4229,7 @@ export default function ChatView(props: ChatViewProps) {
     worktreePath: detailsWorktreePath,
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
+  const detailsRoadmapPath = embedded ? null : latestRoadmapPath(timelineEntries);
 
   const content = (
     <div
@@ -4944,6 +4946,8 @@ export default function ChatView(props: ChatViewProps) {
                         : null,
                   }}
                   taskList={detailsTaskList}
+                  roadmapPath={detailsRoadmapPath}
+                  isWorking={isWorking}
                 />
 
                 <PullRequestThreadDialogHost

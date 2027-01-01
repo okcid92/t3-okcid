@@ -27,6 +27,7 @@ import {
   ThreadDetailsUsage,
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
+import { ThreadDetailsRoadmap } from "./ThreadDetailsRoadmap";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
@@ -101,6 +102,9 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
+  /** The roadmap file the thread last touched. */
+  roadmapPath: string | null;
+  isWorking: boolean;
 }
 
 const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId) =>
@@ -343,6 +347,20 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           tasks:
             visible.tasks && props.taskList ? (
               <ThreadDetailsTasks plan={props.taskList} compact={density !== "full"} />
+            ) : null,
+          roadmap:
+            visible.roadmap && props.gitCwd ? (
+              <ThreadDetailsRoadmap
+                // Sections opened by hand belong to one thread.
+                key={props.threadId}
+                environmentId={props.environmentId}
+                cwd={props.gitCwd}
+                mentioned={props.roadmapPath}
+                working={props.isWorking}
+                compact={density !== "full"}
+                composerTarget={props.composerDraftTarget}
+                onComposerFocusRequest={props.onComposerFocusRequest}
+              />
             ) : null,
           usage: visible.usage ? (
             <ThreadDetailsUsage

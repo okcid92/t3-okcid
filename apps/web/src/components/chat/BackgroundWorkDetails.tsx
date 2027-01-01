@@ -17,11 +17,16 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useChildThreadInputs, useQuietThreadShell } from "../../state/entities";
+import { backgroundOutputAtom } from "../../state/backgroundOutput";
 import { orchestrationEnvironment } from "../../state/orchestration";
 import { useEnvironmentQuery } from "../../state/query";
 import { InlineButton } from "../ui/button";
 import { BackgroundWorkStatus } from "./AgentElapsed";
-import { CommandOutputPanel, useCommandOutputStreaming } from "./CommandOutputPanel";
+import {
+  CommandOutputPanel,
+  CommandOutputText,
+  useCommandOutputStreaming,
+} from "./CommandOutputPanel";
 import { ShellCommandBlock } from "./ShellCommandBlock";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useThreadNowDisclosure } from "./ThreadNow";
@@ -224,6 +229,32 @@ export function BackgroundWorkDetailsTrigger(props: BackgroundWorkCommonProps) {
   );
 }
 
+function BackgroundCommandOutput({
+  taskId,
+  itemId,
+  ...props
+}: Pick<ComponentProps<typeof CommandOutputPanel>, "environmentId" | "threadId" | "resizable"> & {
+  readonly taskId: string;
+  readonly itemId: TurnItemId | undefined;
+}) {
+  // Claude settles a background command's item at once, so only its output file stays live.
+  const { data } = useEnvironmentQuery(backgroundOutputAtom(taskId));
+  const silentLabel = <T>No output yet…</T>;
+  if (data) {
+    return (
+      <CommandOutputText
+        resizable={props.resizable}
+        data={data}
+        error={null}
+        silentLabel={silentLabel}
+      />
+    );
+  }
+  return itemId ? (
+    <CommandOutputPanel {...props} itemId={itemId} silentLabel={silentLabel} />
+  ) : null;
+}
+
 function BackgroundWorkDetailsContent(
   props: BackgroundWorkDetailsProps & { readonly panelId: string },
 ) {
@@ -353,14 +384,13 @@ function BackgroundWorkDetailsContent(
                           command={command && commandDisplayText(command)}
                           status={commandAsTitle ? status : null}
                         >
-                          {outputItemId ? (
-                            <CommandOutputPanel
-                              environmentId={props.environmentId}
-                              threadId={task.sourceThreadId ?? item?.threadId ?? props.threadId}
-                              itemId={outputItemId}
-                              resizable={props.tasks.length > 1 ? "compact" : "full"}
-                            />
-                          ) : null}
+                          <BackgroundCommandOutput
+                            environmentId={props.environmentId}
+                            threadId={task.sourceThreadId ?? item?.threadId ?? props.threadId}
+                            taskId={task.taskId}
+                            itemId={outputItemId}
+                            resizable={props.tasks.length > 1 ? "compact" : "full"}
+                          />
                         </ShellCommandBlock>
                       ) : null}
                     </div>

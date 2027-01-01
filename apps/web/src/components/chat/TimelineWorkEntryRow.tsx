@@ -71,7 +71,6 @@ import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
-import { LiveCommandOutput } from "./LiveCommandOutput";
 import { FetchedToolOutput, TurnItemDetailStatus, V2ItemInspector } from "./V2ItemInspector";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { SubagentNotificationLink } from "./V2LifecycleRow";
@@ -944,7 +943,6 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
         />
       ) : null}
       {expanded && isReasoning ? <ReasoningTraceContent entries={[workEntry]} /> : null}
-      {expanded ? null : <LiveCommandOutput entry={workEntry} />}
       {expanded &&
       !isReasoning &&
       !labelOnly &&
