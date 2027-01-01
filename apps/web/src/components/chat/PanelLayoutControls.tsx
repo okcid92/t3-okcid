@@ -4,6 +4,7 @@ import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
 import { cn } from "~/lib/utils";
 import { useOwnerWindow } from "~/lib/ownerWindow";
+import { hoverRevealTriggerProps } from "~/hooks/useHoverReveal";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
 import type { ThreadPanelPresentation } from "../../rightPanelLayout";
@@ -65,12 +66,13 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
     <Toggle
       className="relative shrink-0 [-webkit-app-region:no-drag]"
       pressed={threadPanelOpen}
+      {...hoverRevealTriggerProps("right")}
       onPressedChange={threadPanelPresentation === "popover" ? undefined : onToggleThreadPanel}
       aria-label={gt`Toggle thread details panel`}
       variant="ghost"
       size="sm"
     >
-      <PanelIcon panel="details" />
+      <PanelIcon panel="right" />
     </Toggle>
   );
   const threadPanelControl = (
@@ -97,7 +99,6 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       data-panel-layout-controls
     >
       {leadingControl}
-      {showThreadPanelControl ? threadPanelControl : null}
       {showTerminalControl ? (
         <SharedTooltipTrigger
           render={<span className="flex shrink-0" />}
@@ -161,10 +162,12 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
             size="sm"
             disabled={!rightPanelAvailable}
           >
-            <PanelIcon panel="right" />
+            <PanelIcon panel="split" />
           </Toggle>
         </SharedTooltipTrigger>
       ) : null}
+      {/* In the corner, facing the main sidebar's button. */}
+      {showThreadPanelControl ? threadPanelControl : null}
     </div>
   );
 });

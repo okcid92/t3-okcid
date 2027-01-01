@@ -4,14 +4,25 @@ import { formatCount, formatTokens } from "@t3tools/shared/usageFormat";
 import { Link } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { part, plural, T, useGT, useLocale } from "gt-react";
-import { ChevronDownIcon, CircleCheckIcon, CircleIcon, FlameIcon } from "lucide-react";
+import {
+  CalendarDaysIcon,
+  ChevronDownIcon,
+  CircleCheckIcon,
+  CircleIcon,
+  FlameIcon,
+} from "lucide-react";
 import { useState } from "react";
 
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { cn } from "../../lib/utils";
 import { githubProfileAtom } from "../../state/githubProfile";
 import { useEnvironmentQuery } from "../../state/query";
 import { sourceControlEnvironment } from "../../state/sourceControl";
+import { Collapsible, CollapsiblePanel } from "../ui/collapsible";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Toggle } from "../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { GitHubContributions } from "./GitHubContributions";
 import {
@@ -274,6 +285,12 @@ export function ThreadDetailsProfile({
       ? Option.getOrNull(github.auth.account)
       : null;
   const level = levelOf(days);
+  const [activityOpen, setActivityOpen] = useLocalStorage(
+    "okcid_github_activity_open",
+    false,
+    Schema.Boolean,
+  );
+  const canShowActivity = login !== null && !compact && window.githubContributions !== undefined;
 
   return (
     <ThreadDetailsSection
@@ -283,7 +300,7 @@ export function ThreadDetailsProfile({
       separated={false}
     >
       <div className="flex flex-col gap-1.5">
-        <div className="flex min-w-0 items-center justify-between gap-1">
+        <div className="flex min-w-0 items-center justify-between gap-0.5">
           {login !== null ? (
             <GitHubProfileLink login={login} />
           ) : (
@@ -291,6 +308,23 @@ export function ThreadDetailsProfile({
               <T>Daily streak</T>
             </span>
           )}
+          {canShowActivity ? (
+            <SharedTooltipTrigger
+              label={gt`GitHub activity`}
+              side="top"
+              render={
+                <Toggle
+                  pressed={activityOpen}
+                  onPressedChange={setActivityOpen}
+                  aria-label={gt`GitHub activity`}
+                  variant="ghost"
+                  size="sm"
+                >
+                  <CalendarDaysIcon className="size-4" />
+                </Toggle>
+              }
+            />
+          ) : null}
           <StreakBadge streak={streakOf(days, today)} />
         </div>
         {needsAccess && !isActiveDay(days, today) ? (
@@ -303,7 +337,13 @@ export function ThreadDetailsProfile({
         ) : null}
         {compact ? null : (
           <div className="flex flex-col gap-1.5" data-thread-details-progress>
-            {login !== null ? <GitHubContributions login={login} /> : null}
+            {canShowActivity ? (
+              <Collapsible open={activityOpen}>
+                <CollapsiblePanel>
+                  <GitHubContributions login={login} />
+                </CollapsiblePanel>
+              </Collapsible>
+            ) : null}
             <WeekDots days={days} today={today} />
             <div className={cn(ROW_CLASS, "pt-1 text-2xs text-muted-foreground tabular-nums")}>
               <span className="shrink-0 font-medium text-foreground/80">

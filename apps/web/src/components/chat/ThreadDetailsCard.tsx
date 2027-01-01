@@ -92,7 +92,11 @@ export function ThreadDetailsCard({
   const contentHeights =
     measurements.key === measurementKey ? measurements.heights : { full: 0, compact: 0 };
   const pinned = placement !== null && inlineOpen;
-  const reveal = useHoverReveal(canvas !== null && !pinned && !popoverOpen);
+  const reveal = useHoverReveal({
+    side: "right",
+    enabled: canvas !== null && !pinned && !popoverOpen,
+    pinned,
+  });
   const floating = pinned || reveal.phase !== "closed";
   const top = placement?.y ?? topInset;
   const height = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - top);
@@ -221,16 +225,9 @@ export function ThreadDetailsCard({
           {...detailsArea}
           ref={reveal.panelRef}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
-          // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
-            "pointer-events-none absolute top-0 w-(--thread-details-panel-width) pr-3 pb-3",
-            pinned
-              ? "z-20"
-              : "z-49 [[data-panel-animations=true]_&]:transition-[translate] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out [[data-panel-animations=true]_&]:starting:translate-x-full",
-            reveal.phase === "closing" && "translate-x-full",
-            pinned &&
-              topInset > 0 &&
-              "transition-[padding-top] duration-150 ease-out motion-reduce:transition-none",
+            "hover-reveal pointer-events-none absolute top-0 w-(--thread-details-panel-width) pr-3 pb-3",
+            pinned ? "z-20" : "z-49",
           )}
           style={{
             right: placement?.right ?? 0,
@@ -239,6 +236,9 @@ export function ThreadDetailsCard({
             height: top + height,
           }}
           data-density={density}
+          data-side="right"
+          // Switching to a thread that keeps its card open does not replay the entrance.
+          data-reveal={pinned ? undefined : reveal.phase === "closing" ? "hidden" : "shown"}
           data-thread-details-panel="inline"
         >
           {card}

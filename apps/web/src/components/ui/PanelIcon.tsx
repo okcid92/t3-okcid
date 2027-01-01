@@ -1,8 +1,4 @@
-export function PanelIcon({
-  panel,
-}: {
-  panel: "agent" | "details" | "terminal" | "left" | "right";
-}) {
+export function PanelIcon({ panel }: { panel: "agent" | "split" | "terminal" | "left" | "right" }) {
   return (
     <svg
       aria-hidden="true"
@@ -19,15 +15,6 @@ export function PanelIcon({
           <rect x="2.75" y="2.75" width="14.5" height="14.5" rx="3.5" />
           <path d="m11.75 6.5-3.5 7" />
         </>
-      ) : panel === "details" ? (
-        <>
-          <path d="M8.5 4.5h8.75M8.5 10h8.75M8.5 15.5h8.75" />
-          <g fill="currentColor" stroke="none">
-            <circle cx="3.25" cy="4.5" r="1.05" />
-            <circle cx="3.25" cy="10" r="1.05" />
-            <circle cx="3.25" cy="15.5" r="1.05" />
-          </g>
-        </>
       ) : (
         <>
           <rect x="1.75" y="3" width="16.5" height="14" rx="2.25" />
@@ -35,9 +22,11 @@ export function PanelIcon({
             d={
               panel === "terminal"
                 ? "m5.5 7 3 3-3 3m5.5 0h3.5"
-                : panel === "left"
-                  ? "M5.75 7.5v5"
-                  : "M14.25 7.5v5"
+                : panel === "split"
+                  ? "M11.5 3v14"
+                  : panel === "left"
+                    ? "M5.75 7.5v5"
+                    : "M14.25 7.5v5"
             }
           />
         </>

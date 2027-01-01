@@ -21,7 +21,7 @@ import { Link } from "@tanstack/react-router";
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
+import { ChevronDownIcon, RotateCcwIcon, TrendingUpIcon } from "lucide-react";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -259,7 +259,7 @@ export function ThreadDetailsUsage({
                       <span className="text-muted-foreground">+{overflow}</span>
                     ) : null}
                   </span>
-                  <span className="sr-only group-aria-expanded/limits:hidden">
+                  <span className="sr-only group-aria-expanded/limits:not-sr-only group-aria-expanded/limits:text-xs group-aria-expanded/limits:font-normal group-aria-expanded/limits:text-muted-foreground">
                     {showUsed
                       ? gt({ context: "consumed usage" })`Used`
                       : gt({ context: "remaining usage" })`Left`}
@@ -274,7 +274,7 @@ export function ThreadDetailsUsage({
                 </span>
               </CollapsibleTrigger>
               <CollapsiblePanel>
-                <div className="mx-px flex flex-wrap gap-x-3 gap-y-1 px-2.5 pt-0.5">
+                <div className="mx-px flex flex-wrap gap-2 px-2.5 pt-1 pb-0.5">
                   {limits.flatMap(({ key, reading }) => {
                     const { weeklyMembers } = reading;
                     const props = { anchor: limitsRef, now, showUsed, accountLabel };
@@ -493,6 +493,65 @@ function limitValueColor(tone: UsageTone) {
       : "text-foreground";
 }
 
+const RING_RADIUS = 20;
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+
+/** A limit as a ring, with its percentage inside and a notch where an even pace would be. */
+function LimitRing({
+  size,
+  share,
+  tick,
+  color,
+}: {
+  readonly size: "small" | "large";
+  /** From 0 to 100. */
+  readonly share: number;
+  readonly tick: number | null;
+  readonly color: string;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={cn("relative shrink-0", size === "large" ? "size-15" : "size-10", color)}
+    >
+      <svg viewBox="0 0 48 48" fill="none" className="size-full -rotate-90">
+        <circle cx={24} cy={24} r={RING_RADIUS} className="stroke-current/18" strokeWidth={5} />
+        {share > 0 ? (
+          <circle
+            cx={24}
+            cy={24}
+            r={RING_RADIUS}
+            className="stroke-current transition-[stroke-dasharray] duration-500 ease-out motion-reduce:transition-none"
+            strokeWidth={5}
+            strokeLinecap="round"
+            strokeDasharray={`${(Math.min(share, 100) / 100) * RING_LENGTH} ${RING_LENGTH}`}
+          />
+        ) : null}
+        {tick !== null ? (
+          <line
+            x1={41}
+            x2={47}
+            y1={24}
+            y2={24}
+            className="stroke-foreground/60"
+            strokeWidth={1.5}
+            strokeLinecap="round"
+            transform={`rotate(${tick * 3.6} 24 24)`}
+          />
+        ) : null}
+      </svg>
+      <span
+        className={cn(
+          "absolute inset-0 flex items-center justify-center font-semibold text-foreground tabular-nums",
+          size === "large" ? "text-sm" : "text-3xs",
+        )}
+      >
+        {share}%
+      </span>
+    </span>
+  );
+}
+
 function LimitRow({
   anchor,
   reading,
@@ -566,51 +625,44 @@ function LimitRow({
               ...(account ? [account] : []),
             ].join(". ")}
             className={cn(
-              "relative isolate flex min-h-8 min-w-[min(7rem,100%)] grow items-center justify-between gap-1 rounded-md px-2 py-1 text-foreground/80 outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
-              wide ? "basis-full" : "basis-[45%]",
+              "flex min-w-[min(6.5rem,100%)] grow items-center gap-2.5 rounded-xl bg-foreground/[0.035] p-2.5 text-foreground/80 dark:bg-foreground/[0.055] outline-none hover:text-foreground hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-black/[0.06] data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:active:bg-white/[0.12] dark:data-popup-open:bg-white/[0.08]",
+              wide ? "basis-full" : "basis-[40%] flex-col gap-1.5 text-center",
             )}
           />
         }
       >
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-[inherit] bg-foreground/[0.035] dark:bg-foreground/[0.055]"
-        >
-          <span
-            className={cn(
-              "absolute inset-y-0 start-0",
-              tone === "error"
-                ? "bg-error/15"
-                : tone === "warning"
-                  ? "bg-warning/15"
-                  : "bg-foreground/10",
-            )}
-            style={{ width: `${displayed}%` }}
-          />
-          {tick !== null ? (
-            <span
-              className="absolute inset-y-0 w-px border-y-5 border-foreground/50"
-              style={{ insetInlineStart: `clamp(3px, ${tick}%, calc(100% - 4px))` }}
-            />
+        <LimitRing
+          size={wide ? "small" : "large"}
+          share={displayed}
+          tick={tick}
+          color={
+            tone === "error"
+              ? "text-error"
+              : tone === "warning"
+                ? "text-warning"
+                : window.kind === "session"
+                  ? "text-usage-session"
+                  : "text-usage-weekly"
+          }
+        />
+        <span className={cn("flex min-w-0 flex-col gap-0.5", !wide && "max-w-full items-center")}>
+          <span className="flex max-w-full min-w-0 items-center gap-1.5 font-medium">
+            {ahead ? (
+              <TrendingUpIcon className="size-3 shrink-0 text-warning-foreground" aria-hidden />
+            ) : null}
+            <span className="truncate">{window.label}</span>
+            {chip ? (
+              <AccountChip email={chip} />
+            ) : name ? (
+              <span className="truncate text-muted-foreground">{name}</span>
+            ) : null}
+          </span>
+          {reset ? (
+            <span className="flex max-w-full items-center gap-1 text-2xs text-muted-foreground tabular-nums">
+              <RotateCcwIcon className="size-2.5 shrink-0" aria-hidden />
+              <span className="truncate">{reset.duration}</span>
+            </span>
           ) : null}
-        </span>
-        <span className="flex min-w-0 items-center gap-1.5 wrap-anywhere">
-          {window.label}
-          {chip ? (
-            <AccountChip email={chip} />
-          ) : name ? (
-            <span className="truncate text-muted-foreground">{name}</span>
-          ) : null}
-        </span>
-        <span
-          className={cn(
-            "inline-flex shrink-0 items-center gap-0.5 font-medium tabular-nums",
-            limitValueColor(tone),
-            tone && "light:brightness-85",
-          )}
-        >
-          {ahead ? <TrendingUpIcon className="size-3" aria-hidden /> : null}
-          {displayed}%
         </span>
       </TooltipTrigger>
       <TooltipPopup anchor={anchor} side="left" sideOffset={16} describesTrigger={false}>

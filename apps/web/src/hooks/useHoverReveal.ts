@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { isElementOfAnyWindow, useOwnerWindow } from "../lib/ownerWindow";
-import { useClientSettings } from "./useSettings";
 
 /** "closing" lasts for the exit transition, so the panel keeps its layer while it slides out. */
 export type HoverRevealPhase = "closed" | "open" | "closing";
 
 const OPEN_DELAY_MS = 70;
+// Longer than the edge's, so crossing the button on the way to another one reveals nothing.
+const TRIGGER_OPEN_DELAY_MS = 160;
+/** Covers the exit transition of the `hover-reveal` utility. */
+const EXIT_MS = 260;
 const CLOSE_DELAY_MS = 220;
 // The pointer may graze the gap around a floating panel without closing it.
 const PANEL_MARGIN_PX = 16;
@@ -22,18 +25,37 @@ const isOver = (element: Element | null, x: number, y: number, margin = 0) => {
   );
 };
 
-/** Opens a panel while the mouse rests on its edge zone, and closes it once the mouse is gone. */
-export function useHoverReveal(enabled: boolean): {
+/** Marks the button that reveals a side's panel on hover and keeps it open on click. */
+export const hoverRevealTriggerProps = (side: "left" | "right") => ({
+  "data-hover-reveal-trigger": side,
+});
+
+/**
+ * Opens a panel while the mouse rests on its edge zone or its button, and closes it once the
+ * mouse is gone. A panel that stops being pinned slides out instead of vanishing.
+ */
+export function useHoverReveal({
+  side,
+  enabled,
+  pinned,
+}: {
+  side: "left" | "right";
+  enabled: boolean;
+  pinned: boolean;
+}): {
   phase: HoverRevealPhase;
   zoneRef: RefObject<HTMLDivElement | null>;
   panelRef: RefObject<HTMLDivElement | null>;
 } {
   const view = useOwnerWindow();
-  // Not usePanelAnimationSettings: it changes while a route paints, which would close the panel.
-  const exitMs = useClientSettings((settings) => settings.panelAnimationDurationMs);
   const zoneRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const [phase, setPhase] = useState<HoverRevealPhase>("closed");
+  const [previous, setPrevious] = useState({ enabled, pinned });
+  if (previous.enabled !== enabled || previous.pinned !== pinned) {
+    setPrevious({ enabled, pinned });
+    setPhase(enabled && previous.pinned && !pinned ? "closing" : "closed");
+  }
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the window's pointer, because the edge zone must not take clicks from the scrollbar under it
   useEffect(() => {
@@ -41,6 +63,8 @@ export function useHoverReveal(enabled: boolean): {
     const root = view.document.documentElement;
     let open = false;
     let opening = false;
+    // The click that unpins leaves the mouse on the button, which must not reveal the panel again.
+    let triggerArmed = false;
     let dragging = false;
     let contextMenu = false;
     let timer: number | null = null;
@@ -74,8 +98,9 @@ export function useHoverReveal(enabled: boolean): {
       }
       open = false;
       setPhase("closing");
-      schedule(() => setPhase("closed"), exitMs);
+      schedule(() => setPhase("closed"), EXIT_MS);
     };
+    schedule(() => setPhase("closed"), EXIT_MS);
     const leave = () => {
       if (open) {
         if (timer === null) schedule(hide, CLOSE_DELAY_MS);
@@ -88,7 +113,12 @@ export function useHoverReveal(enabled: boolean): {
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === "touch") return;
       const { clientX: x, clientY: y } = event;
-      const overZone = isOver(zoneRef.current, x, y);
+      const overEdge = isOver(zoneRef.current, x, y);
+      const overTrigger =
+        isElementOfAnyWindow(event.target) &&
+        event.target.closest(`[data-hover-reveal-trigger="${side}"]`) !== null;
+      if (!overTrigger) triggerArmed = true;
+      const overZone = overEdge || (overTrigger && triggerArmed);
       if (open) {
         if (overZone || isOver(panelRef.current, x, y, PANEL_MARGIN_PX)) cancel();
         else {
@@ -101,7 +131,7 @@ export function useHoverReveal(enabled: boolean): {
       else if (!opening) {
         cancel();
         opening = true;
-        schedule(show, OPEN_DELAY_MS);
+        schedule(show, overEdge ? OPEN_DELAY_MS : TRIGGER_OPEN_DELAY_MS);
       }
     };
     const isInPanel = (event: Event) =>
@@ -129,9 +159,8 @@ export function useHoverReveal(enabled: boolean): {
       view.removeEventListener("contextmenu", onContextMenu, true);
       view.removeEventListener("dragstart", onDragStart);
       view.removeEventListener("dragend", onDragEnd);
-      setPhase("closed");
     };
-  }, [enabled, exitMs, view]);
+  }, [enabled, side, view]);
 
   return { phase: enabled ? phase : "closed", zoneRef, panelRef };
 }

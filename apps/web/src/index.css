@@ -283,6 +283,8 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --color-contribution-2: var(--contribution-2);
   --color-contribution-3: var(--contribution-3);
   --color-contribution-4: var(--contribution-4);
+  --color-usage-session: var(--usage-session);
+  --color-usage-weekly: var(--usage-weekly);
   --color-context-system: var(--context-system);
   --color-context-tools: var(--context-tools);
   --color-context-mcp: var(--context-mcp);
@@ -709,6 +711,47 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
   @media (prefers-reduced-transparency: reduce) {
     background: var(--liquid-glass-base) !important;
+  }
+}
+
+/* A glass panel that slides in from its edge. The fade sits on the glass itself: on an ancestor it
+   would cut the backdrop blur off from the page until the end. */
+@utility hover-reveal {
+  --hover-reveal-offset: -104%;
+  transition: translate 420ms cubic-bezier(0.22, 1, 0.36, 1);
+
+  & > .liquid-glass {
+    transition: opacity 260ms ease-out;
+  }
+
+  &[data-side="right"] {
+    --hover-reveal-offset: 104%;
+  }
+
+  &[data-reveal="hidden"] {
+    translate: var(--hover-reveal-offset);
+    transition: translate 240ms cubic-bezier(0.4, 0, 1, 1);
+
+    & > .liquid-glass {
+      opacity: 0;
+      transition: opacity 240ms ease-in;
+    }
+  }
+
+  &[data-reveal="shown"] {
+    @starting-style {
+      translate: var(--hover-reveal-offset);
+    }
+
+    & > .liquid-glass {
+      @starting-style {
+        opacity: 0;
+      }
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    --hover-reveal-offset: 0 !important;
   }
 }
 
@@ -1436,6 +1479,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   --contribution-2: light-dark(#55a35a, #2a8f47);
   --contribution-3: light-dark(#2f7a3c, #3fbf5f);
   --contribution-4: light-dark(#1f4d24, #7ee787);
+  /* Usage gauges in the thread details. */
+  --usage-session: var(--color-sky-500);
+  --usage-weekly: var(--color-violet-500);
   /* Parts of the context window in the thread details. */
   --context-system: var(--color-slate-400);
   --context-tools: var(--color-sky-500);

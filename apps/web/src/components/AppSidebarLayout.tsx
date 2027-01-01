@@ -404,7 +404,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
       className={cn(
         "pointer-events-none fixed left-[var(--workspace-controls-left)] top-[var(--workspace-controls-top)] z-50 flex h-[var(--workspace-topbar-height)] items-center",
         // Follows the floating sidebar's margin, so it stays on its title row.
-        "[[data-panel-animations=true]_&]:motion-safe:transition-[translate] [[data-panel-animations=true]_&]:motion-safe:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:motion-safe:ease-out",
+        "transition-[translate] duration-300 ease-out motion-reduce:transition-none",
         showSidebar && isSidebarShown && "translate-2",
         (mobileSidebarSheetMounted || wrappedOpen) && "hidden",
       )}

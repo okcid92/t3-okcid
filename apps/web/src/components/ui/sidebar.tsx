@@ -19,7 +19,7 @@ import {
 } from "~/components/ui/sheet";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { useHoverReveal } from "~/hooks/useHoverReveal";
+import { hoverRevealTriggerProps, useHoverReveal } from "~/hooks/useHoverReveal";
 import { HoverRevealZone } from "./hover-reveal-zone";
 import { useResizeDrag } from "~/hooks/useResizeDrag";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
@@ -250,7 +250,11 @@ function SidebarProvider({
   }
 
   const state = resolveSidebarState({ isMobile, open, openMobile });
-  const reveal = useHoverReveal(hoverReveal && !isMobile && !open);
+  const reveal = useHoverReveal({
+    side: "left",
+    enabled: hoverReveal && !isMobile && !open,
+    pinned: open,
+  });
 
   const contextValue: SidebarContextProps = {
     isMobile,
@@ -442,10 +446,15 @@ function Sidebar({
         <div
           className={cn(
             "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) md:flex",
-            "[[data-panel-animations=true]_&]:transition-[left,right,width] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
-            side === "left"
-              ? "left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
-              : "right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
+            side === "left" ? "left-0" : "right-0",
+            hoverReveal
+              ? "hover-reveal"
+              : [
+                  "[[data-panel-animations=true]_&]:transition-[left,right,width] [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
+                  side === "left"
+                    ? "group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]"
+                    : "group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]",
+                ],
             variant === "floating" || variant === "inset"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
@@ -457,6 +466,8 @@ function Sidebar({
             className,
           )}
           data-slot="sidebar-container"
+          data-side={side}
+          data-reveal={hoverReveal && hidden ? "hidden" : undefined}
           ref={hoverReveal?.panelRef}
           {...props}
         >
@@ -503,6 +514,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       data-sidebar="trigger"
       data-slot="sidebar-trigger"
       aria-pressed={isOpen}
+      {...hoverRevealTriggerProps("left")}
       onClick={(event) => {
         onClick?.(event);
         toggleSidebar();
