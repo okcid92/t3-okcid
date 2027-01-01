@@ -22,7 +22,7 @@ import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
@@ -44,6 +44,7 @@ import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { ThreadContextBreakdown } from "./ThreadContextBreakdown";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
@@ -72,6 +73,8 @@ export interface ThreadDetailsUsageInput {
   readonly model: string | null;
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  /** Claude Code session behind the thread. Null for other providers. */
+  readonly claudeSessionId: string | null;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -92,7 +95,7 @@ export function ThreadDetailsUsage({
   model,
   sources,
   cwd,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "claudeSessionId"> & {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | null;
 }) {
@@ -346,7 +349,15 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  claudeSessionId,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly claudeSessionId: string | null;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const breakdownId = useId();
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -405,6 +416,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           }
           ariaValue={used !== null ? gt`${{ used }}% used` : gt`${{ usedTokens }} tokens used`}
           description={description}
+          disclosure={{ expanded, controls: breakdownId, onToggle: () => setExpanded(!expanded) }}
           tooltip={
             <>
               <span className="text-foreground">
@@ -438,6 +450,9 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           }
         />
       </div>
+      {expanded ? (
+        <ThreadContextBreakdown id={breakdownId} claudeSessionId={claudeSessionId} usage={usage} />
+      ) : null}
     </ThreadDetailsSection>
   );
 }
@@ -623,6 +638,7 @@ export function UsageRow({
   tooltip,
   muted = false,
   opensUsage = false,
+  disclosure,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -637,6 +653,12 @@ export function UsageRow({
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
   readonly opensUsage?: boolean;
+  /** Makes the row a button that shows and hides details below it. */
+  readonly disclosure?: {
+    readonly expanded: boolean;
+    readonly controls: string;
+    readonly onToggle: () => void;
+  };
 }) {
   const gt = useGT();
   // A description is only read on focus, so NVDA browse mode would skip these details.
@@ -644,7 +666,7 @@ export function UsageRow({
     "aria-label": [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". "),
     className: cn(
       "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
-      opensUsage
+      opensUsage || disclosure
         ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
     ),
@@ -655,14 +677,31 @@ export function UsageRow({
         render={
           opensUsage ? (
             <Link to="/usage" onClick={openUsageLimits} {...rowProps} />
+          ) : disclosure ? (
+            <button
+              type="button"
+              aria-expanded={disclosure.expanded}
+              aria-controls={disclosure.expanded ? disclosure.controls : undefined}
+              onClick={disclosure.onToggle}
+              {...rowProps}
+            />
           ) : (
             // Without a role, NVDA browse mode ignores the label and reads the visible text.
             <div role="img" tabIndex={0} {...rowProps} />
           )
         }
       >
-        <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
-          {label}
+        <span className="flex max-w-28 items-center gap-1 text-muted-foreground group-hover:text-foreground">
+          <span className="truncate">{label}</span>
+          {disclosure ? (
+            <ChevronDownIcon
+              aria-hidden
+              className={cn(
+                "size-3 shrink-0 transition-transform motion-reduce:transition-none",
+                disclosure.expanded && "rotate-180",
+              )}
+            />
+          ) : null}
         </span>
         {fill !== null ? (
           <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">

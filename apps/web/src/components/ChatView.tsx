@@ -4938,6 +4938,10 @@ export default function ChatView(props: ChatViewProps) {
                     model: activeUsageModel,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
+                    claudeSessionId:
+                      activeProviderThread?.driver === "claudeAgent"
+                        ? (activeProviderThread.nativeThreadRef?.nativeId ?? null)
+                        : null,
                   }}
                   taskList={detailsTaskList}
                 />

@@ -20,6 +20,11 @@ import {
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+import { useHoverReveal } from "../../hooks/useHoverReveal";
+import { HoverRevealZone } from "../ui/hover-reveal-zone";
+
+// The floating card's margins above and below.
+const CARD_MARGIN_BLOCK = 20;
 
 // Environment and workspace stay visible at compact density so they remain reachable by scrolling
 // without pushing previously compact cards into essential density.
@@ -86,8 +91,15 @@ export function ThreadDetailsCard({
   });
   const contentHeights =
     measurements.key === measurementKey ? measurements.heights : { full: 0, compact: 0 };
-  const height = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52);
-  const density = resolveThreadDetailsCardDensity(height, contentHeights);
+  const pinned = placement !== null && inlineOpen;
+  const reveal = useHoverReveal(canvas !== null && !pinned && !popoverOpen);
+  const floating = pinned || reveal.phase !== "closed";
+  const top = placement?.y ?? topInset;
+  const height = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - top);
+  const density = resolveThreadDetailsCardDensity(
+    Math.max(0, height - (floating ? CARD_MARGIN_BLOCK : 52)),
+    contentHeights,
+  );
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
   // The mode derives from canvas measurements, the preview frame and the
@@ -113,10 +125,10 @@ export function ThreadDetailsCard({
     const measure = () => {
       const frame = element.closest<HTMLElement>("[data-thread-details-card]");
       const next = element.offsetHeight + (frame ? frame.offsetHeight - frame.clientHeight : 0);
-      // PR and issue lists, servers, repositories, tasks, lineage, side chats and automations scroll as they grow.
+      // PR and issue lists, servers, repositories, tasks, lineage, side chats, automations, quests and the context breakdown scroll as they grow.
       // Counting them toward density would hide the section and workspace controls when the user asks to see more.
       const lists = element.querySelectorAll<HTMLElement>(
-        "[data-thread-relationships-panel], [data-thread-side-chats-panel], [data-thread-details-pr-list], [data-thread-details-issue-list], [data-thread-automations-panel], [data-thread-details-server-overflow], [data-thread-details-repository-overflow], [data-thread-details-task-list]",
+        "[data-thread-relationships-panel], [data-thread-side-chats-panel], [data-thread-details-pr-list], [data-thread-details-issue-list], [data-thread-automations-panel], [data-thread-details-server-overflow], [data-thread-details-repository-overflow], [data-thread-details-task-list], [data-thread-details-progress], [data-thread-details-context]",
       );
       const fittingHeight = Math.max(
         0,
@@ -154,10 +166,10 @@ export function ThreadDetailsCard({
   const card = (
     <div
       className={cn(
-        "isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden",
-        mode === "inline"
-          ? "h-full"
-          : "dropdown-glass rounded-2xl max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+        "liquid-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+        floating
+          ? "pointer-events-auto"
+          : "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
       onContextMenu={onContextMenu}
       data-thread-details-card
@@ -196,21 +208,35 @@ export function ThreadDetailsCard({
         useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", open);
       }}
     >
-      {placement && inlineOpen ? (
+      {canvas !== null && !pinned ? (
+        <HoverRevealZone
+          className="absolute inset-y-0 z-41"
+          ref={reveal.zoneRef}
+          side="right"
+          visible={!floating && !popoverOpen}
+        />
+      ) : null}
+      {floating ? (
         <aside
           {...detailsArea}
+          ref={reveal.panelRef}
           data-workspace-focus-key={`details:${threadRef.environmentId}:${threadRef.threadId}`}
           // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
-            "absolute top-0 z-20 border-l border-border/80 bg-background",
-            topInset > 0 &&
+            "pointer-events-none absolute top-0 w-(--thread-details-panel-width) pr-3 pb-3",
+            pinned
+              ? "z-20"
+              : "z-49 [[data-panel-animations=true]_&]:transition-[translate] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out [[data-panel-animations=true]_&]:starting:translate-x-full",
+            reveal.phase === "closing" && "translate-x-full",
+            pinned &&
+              topInset > 0 &&
               "transition-[padding-top] duration-150 ease-out motion-reduce:transition-none",
           )}
           style={{
-            right: placement.right,
-            paddingTop: placement.y,
-            width: placement.width,
-            height: placement.y + height,
+            right: placement?.right ?? 0,
+            paddingTop: top + 8,
+            width: placement?.width,
+            height: top + height,
           }}
           data-density={density}
           data-thread-details-panel="inline"

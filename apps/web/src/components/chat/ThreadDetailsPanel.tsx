@@ -353,7 +353,12 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (
-              <ThreadDetailsContext usage={props.usage.contextWindow} />
+              <ThreadDetailsContext
+                // A new thread starts with its breakdown closed.
+                key={props.threadId}
+                usage={props.usage.contextWindow}
+                claudeSessionId={props.usage.claudeSessionId}
+              />
             ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />

@@ -274,12 +274,14 @@ function normalizeThemeColor(value: string | null | undefined): string | null {
   return value?.trim() ?? null;
 }
 
-function resolveBrowserChromeSurface(): HTMLElement {
-  return (
-    document.querySelector<HTMLElement>("main[data-slot='sidebar-inset']") ??
-    document.querySelector<HTMLElement>("[data-slot='sidebar-inner']") ??
-    document.body
-  );
+function readBrowserChromeSurfaceColor(): string {
+  const inset = document.querySelector<HTMLElement>("main[data-slot='sidebar-inset']");
+  if (inset) return getComputedStyle(inset).backgroundColor;
+  // The sidebar is glass, so its computed background is translucent; the token is not.
+  const sidebar = document.querySelector<HTMLElement>("[data-slot='sidebar-inner']");
+  return sidebar
+    ? getComputedStyle(sidebar).getPropertyValue("--sidebar")
+    : getComputedStyle(document.body).backgroundColor;
 }
 
 export function syncBrowserChromeTheme() {
@@ -288,9 +290,7 @@ export function syncBrowserChromeTheme() {
   const themeChromeColor = document.documentElement.dataset.themeId
     ? normalizeThemeColor(rootStyles.getPropertyValue("--app-chrome-background"))
     : null;
-  const surfaceColor = normalizeThemeColor(
-    getComputedStyle(resolveBrowserChromeSurface()).backgroundColor,
-  );
+  const surfaceColor = normalizeThemeColor(readBrowserChromeSurfaceColor());
   const fallbackColor = normalizeThemeColor(getComputedStyle(document.body).backgroundColor);
   const backgroundColor = themeChromeColor ?? surfaceColor ?? fallbackColor;
   if (!backgroundColor) return;

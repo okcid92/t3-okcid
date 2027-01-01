@@ -1,86 +1,36 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { UsageDay } from "@t3tools/contracts/usage";
-import { formatCount, formatTokens, formatUsageDay } from "@t3tools/shared/usageFormat";
+import { formatCount, formatTokens } from "@t3tools/shared/usageFormat";
 import { Link } from "@tanstack/react-router";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Option from "effect/Option";
 import { part, plural, T, useGT, useLocale } from "gt-react";
-import { CircleCheckIcon, CircleIcon, FlameIcon } from "lucide-react";
-import { use, useEffect } from "react";
+import { ChevronDownIcon, CircleCheckIcon, CircleIcon, FlameIcon } from "lucide-react";
+import { useState } from "react";
 
-import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
-import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { githubProfileAtom } from "../../state/githubProfile";
 import { useEnvironmentQuery } from "../../state/query";
-import { serverEnvironment } from "../../state/server";
 import { sourceControlEnvironment } from "../../state/sourceControl";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { HiddenThreadContext } from "./backgroundThread";
+import { GitHubContributions } from "./GitHubContributions";
 import {
   dailyQuests,
-  daysFromUsage,
   isActiveDay,
   levelOf,
-  mergeProgressDays,
-  ProgressDays,
+  type ProgressDays,
   type Quest,
-  shiftDay,
+  sortQuests,
   streakOf,
-  weeklyQuest,
+  weeklyQuests,
   weekOf,
 } from "./threadDetailsProgress.logic";
+import { useQuestLabel, useQuestProgress } from "./useQuestProgress";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 
-const PROGRESS_STORAGE_KEY = "t3code:progress-days:v1";
-const NO_DAYS: ProgressDays = {};
-const HISTORY_DAYS = 90;
-const REFRESH_MS = 5 * 60_000;
+const COLLAPSED_QUESTS = 3;
 
 const ROW_CLASS = "flex min-w-0 items-center gap-2 px-2.5";
-
-function useProgressDays(environmentId: EnvironmentId, today: string, timeZone: string) {
-  const hiddenThread = use(HiddenThreadContext);
-  const [saved] = useLocalStorage(PROGRESS_STORAGE_KEY, NO_DAYS, ProgressDays);
-  const usageSince = (sinceDay: string) =>
-    hiddenThread
-      ? null
-      : serverEnvironment.usageSummary({
-          environmentId,
-          input: { sinceDay: UsageDay.make(sinceDay), untilDay: UsageDay.make(today), timeZone },
-        });
-  const { data, refresh } = useEnvironmentQuery(usageSince(shiftDay(today, -HISTORY_DAYS)));
-  // Buckets cannot tell sessions that mix models apart; a one-day report counts them exactly.
-  const { data: todayData, refresh: refreshToday } = useEnvironmentQuery(usageSince(today));
-  const days = mergeProgressDays(
-    mergeProgressDays(saved, data === null ? NO_DAYS : daysFromUsage(data.buckets)),
-    todayData === null
-      ? NO_DAYS
-      : daysFromUsage(
-          todayData.buckets,
-          todayData.sources.reduce((sum, source) => sum + source.distinctSessions, 0),
-        ),
-  );
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Agents purge old transcripts, so what the server just reported is kept in local storage.
-  useEffect(() => {
-    writeLocalStorageValue(PROGRESS_STORAGE_KEY, days, NO_DAYS, ProgressDays);
-  }, [days]);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Usage is read on demand, so a timer keeps today's quests moving while the card is on screen.
-  useEffect(() => {
-    if (hiddenThread) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState !== "visible") return;
-      refresh();
-      refreshToday();
-    }, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [hiddenThread, refresh, refreshToday]);
-
-  return { days, needsAccess: (data?.accessRequests?.length ?? 0) > 0 };
-}
 
 function GitHubProfileLink({ login }: { readonly login: string }) {
   const gt = useGT();
@@ -236,25 +186,6 @@ function Bar({ share, done = false }: { readonly share: number; readonly done?: 
   );
 }
 
-function useQuestLabel() {
-  const gt = useGT();
-  const locale = useLocale();
-  return ({ metric, target }: Quest) => {
-    switch (metric) {
-      case "answers":
-        return gt`Get ${{ count: formatCount(target, locale) }} agent replies`;
-      case "sessions":
-        return gt`Work in ${{ count: target }} conversations`;
-      case "models":
-        return gt`Use ${{ count: target }} different models`;
-      case "outputTokens":
-        return gt`Have ${{ count: formatTokens(target, locale) }} tokens written`;
-      case "activeDays":
-        return gt`Be active ${{ count: target }} days this week`;
-    }
-  };
-}
-
 function QuestRow({ quest }: { readonly quest: Quest }) {
   const gt = useGT();
   const locale = useLocale();
@@ -282,6 +213,48 @@ function QuestRow({ quest }: { readonly quest: Quest }) {
   );
 }
 
+function QuestList({
+  title,
+  quests,
+}: {
+  readonly title: string;
+  readonly quests: readonly Quest[];
+}) {
+  const gt = useGT();
+  const [expanded, setExpanded] = useState(false);
+  const sorted = sortQuests(quests);
+  const done = quests.filter((quest) => quest.done).length;
+  return (
+    <section>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-label={gt`${{ title }}: ${{ done }} of ${{ total: quests.length }} completed`}
+        onClick={() => setExpanded(!expanded)}
+        className={cn(
+          ROW_CLASS,
+          "h-7 w-full cursor-pointer rounded-lg text-2xs font-medium text-muted-foreground outline-none hover:bg-black/[0.035] hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring dark:hover:bg-white/[0.08]",
+        )}
+      >
+        <span className="min-w-0 flex-1 truncate text-start">{title}</span>
+        <span className="tabular-nums">{`${done} / ${quests.length}`}</span>
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            "size-3.5 transition-transform motion-reduce:transition-none",
+            expanded && "rotate-180",
+          )}
+        />
+      </button>
+      <ul className="flex flex-col">
+        {(expanded ? sorted : sorted.slice(0, COLLAPSED_QUESTS)).map((quest) => (
+          <QuestRow key={quest.id} quest={quest} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** The GitHub account of the thread's machine, with a daily streak and quests fed by agent usage. */
 export function ThreadDetailsProfile({
   environmentId,
@@ -291,18 +264,7 @@ export function ThreadDetailsProfile({
   readonly compact: boolean;
 }) {
   const gt = useGT();
-  const now = Date.parse(useNowMinute());
-  const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const today = formatUsageDay(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }),
-    now,
-  );
-  const { days, needsAccess } = useProgressDays(environmentId, today, timeZone);
+  const { days, today, needsAccess } = useQuestProgress(environmentId);
   const discovery = useEnvironmentQuery(
     sourceControlEnvironment.discovery({ environmentId, input: {} }),
   );
@@ -340,7 +302,8 @@ export function ThreadDetailsProfile({
           </Link>
         ) : null}
         {compact ? null : (
-          <>
+          <div className="flex flex-col gap-1.5" data-thread-details-progress>
+            {login !== null ? <GitHubContributions login={login} /> : null}
             <WeekDots days={days} today={today} />
             <div className={cn(ROW_CLASS, "pt-1 text-2xs text-muted-foreground tabular-nums")}>
               <span className="shrink-0 font-medium text-foreground/80">
@@ -349,15 +312,9 @@ export function ThreadDetailsProfile({
               <Bar share={level.xp / level.needed} />
               <span className="shrink-0">{gt`${{ xp: level.xp }} / ${{ needed: level.needed }} XP`}</span>
             </div>
-            <h4 className="px-2.5 pt-1 text-2xs font-medium text-muted-foreground">
-              <T>Quests of the day</T>
-            </h4>
-            <ul className="flex flex-col">
-              {[...dailyQuests(days, today), weeklyQuest(days, today)].map((quest) => (
-                <QuestRow key={quest.metric} quest={quest} />
-              ))}
-            </ul>
-          </>
+            <QuestList title={gt`Quests of the day`} quests={dailyQuests(days, today)} />
+            <QuestList title={gt`Quests of the week`} quests={weeklyQuests(days, today)} />
+          </div>
         )}
       </div>
     </ThreadDetailsSection>

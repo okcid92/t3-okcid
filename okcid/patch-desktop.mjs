@@ -30,6 +30,8 @@ patch("boot.cjs", (text) =>
     "process.env.T3CODE_HOME = require('node:path').join(require('node:os').homedir(), '.t3-personal');",
     "process.env.T3CODE_DISABLE_AUTO_UPDATE = 'true';",
     'require("./relations.cjs");',
+    'require("./contributions.cjs");',
+    'require("./context.cjs");',
     text,
   ].join("\n"),
 );
@@ -39,9 +41,19 @@ NodeFS.copyFileSync(
   NodePath.join(here, "desktop/relations.cjs"),
   NodePath.join(dir, "relations.cjs"),
 );
+// GitHub activity shown in the thread details.
+NodeFS.copyFileSync(
+  NodePath.join(here, "desktop/contributions.cjs"),
+  NodePath.join(dir, "contributions.cjs"),
+);
+// What fills a Claude thread's context.
+NodeFS.copyFileSync(NodePath.join(here, "desktop/context.cjs"), NodePath.join(dir, "context.cjs"));
 patch(
   "preload.cjs",
-  (text) => NodeFS.readFileSync(NodePath.join(here, "desktop/preload-subchat.cjs"), "utf8") + text,
+  (text) =>
+    ["preload-subchat.cjs", "preload-contributions.cjs", "preload-context.cjs"]
+      .map((name) => NodeFS.readFileSync(NodePath.join(here, "desktop", name), "utf8"))
+      .join("") + text,
 );
 
 patch("main.cjs", (text) => {

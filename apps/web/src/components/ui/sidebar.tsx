@@ -19,6 +19,8 @@ import {
 } from "~/components/ui/sheet";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "~/components/ui/tooltip";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { useHoverReveal } from "~/hooks/useHoverReveal";
+import { HoverRevealZone } from "./hover-reveal-zone";
 import { useResizeDrag } from "~/hooks/useResizeDrag";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -49,6 +51,8 @@ type SidebarContextProps = {
   toggleSidebar: () => void;
   /** Runs before the desktop sidebar collapses. */
   onCollapse: (listener: () => void) => () => void;
+  /** Set when a collapsed desktop sidebar floats in while the mouse is at its edge. */
+  hoverReveal: ReturnType<typeof useHoverReveal> | null;
 };
 
 type SidebarResizableOptions = {
@@ -116,6 +120,12 @@ function useSidebarMobile() {
 function useSidebarVisibility() {
   const { isMobile, open, openMobile } = useSidebar();
   return isMobile ? openMobile : open;
+}
+
+/** Whether the desktop sidebar is on screen, kept open or revealed by the mouse. */
+function useSidebarShown() {
+  const { isMobile, open, hoverReveal } = useSidebar();
+  return !isMobile && (open || hoverReveal?.phase === "open");
 }
 
 /** Whether the mobile sidebar sheet covers the page; false outside a SidebarProvider. */
@@ -211,6 +221,7 @@ function createSidebarOpenStore(defaultOpen: boolean, storageKey: string | undef
 function SidebarProvider({
   defaultOpen = true,
   storageKey,
+  hoverReveal = false,
   className,
   style,
   children,
@@ -218,6 +229,8 @@ function SidebarProvider({
 }: React.ComponentProps<"div"> & {
   defaultOpen?: boolean;
   storageKey?: string;
+  /** Floats a collapsed desktop sidebar in while the mouse is at its edge. */
+  hoverReveal?: boolean;
 }) {
   const isMobile = useMediaQuery(SIDEBAR_MOBILE_QUERY);
   const m = useStableCallback(useMessages());
@@ -237,6 +250,7 @@ function SidebarProvider({
   }
 
   const state = resolveSidebarState({ isMobile, open, openMobile });
+  const reveal = useHoverReveal(hoverReveal && !isMobile && !open);
 
   const contextValue: SidebarContextProps = {
     isMobile,
@@ -249,6 +263,7 @@ function SidebarProvider({
     state,
     toggleSidebar: store.toggle,
     onCollapse: store.onCollapse,
+    hoverReveal: hoverReveal ? reveal : null,
   };
   const mobileContextValue = { isMobile, setOpenMobile: store.setOpenMobile };
 
@@ -315,7 +330,8 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none";
   resizable?: boolean | SidebarResizableOptions;
 }) {
-  const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, setMobileSheetMounted, hoverReveal } =
+    useSidebar();
   const gt = useGT();
   // Not usePanelAnimationSettings: its navigation suppression would snap the sheet shut mid-exit when an item navigates.
   const panelAnimationDurationMs = useClientSettings(
@@ -324,6 +340,8 @@ function Sidebar({
   const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const panelAnimationsActive = panelAnimationDurationMs > 0 && !prefersReducedMotion;
   const offcanvasCollapsed = !isMobile && collapsible === "offcanvas" && state === "collapsed";
+  const revealed = offcanvasCollapsed && hoverReveal?.phase === "open";
+  const hidden = offcanvasCollapsed && !revealed;
 
   const resolvedResizable = resolveSidebarResizable({ collapsible, isMobile, resizable });
   const instanceContextValue: SidebarInstanceContextProps = { side, resizable: resolvedResizable };
@@ -399,9 +417,10 @@ function Sidebar({
     <SidebarInstanceContext value={instanceContextValue}>
       <div
         className="group peer hidden text-sidebar-foreground md:block"
-        data-collapsible={state === "collapsed" ? collapsible : ""}
+        data-collapsible={state === "collapsed" && !revealed ? collapsible : ""}
         data-collapsible-mode={collapsible}
-        inert={offcanvasCollapsed}
+        data-revealed={revealed ? "" : undefined}
+        inert={hidden}
         data-side={side}
         data-slot="sidebar"
         data-state={state}
@@ -416,6 +435,7 @@ function Sidebar({
             variant === "floating" || variant === "inset"
               ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
+            revealed && "w-0",
           )}
           data-slot="sidebar-gap"
         />
@@ -429,13 +449,24 @@ function Sidebar({
             variant === "floating" || variant === "inset"
               ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
               : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+            // Above the bottom drawer and the floating preview, under the titlebar controls.
+            hoverReveal && hoverReveal.phase !== "closed" && "z-49",
+            // Electron drag hit-testing ignores z-index, so a drag region would swallow the hover.
+            revealed &&
+              "[-webkit-app-region:no-drag] [&_.drag-region]:[-webkit-app-region:no-drag]",
             className,
           )}
           data-slot="sidebar-container"
+          ref={hoverReveal?.panelRef}
           {...props}
         >
           <div
-            className="flex h-full w-full flex-col bg-sidebar surface-grain group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm/5"
+            className={cn(
+              "flex h-full w-full flex-col",
+              variant === "floating"
+                ? "liquid-glass overflow-hidden rounded-2xl group-data-[collapsible=offcanvas]:shadow-none"
+                : "bg-sidebar surface-grain",
+            )}
             data-sidebar="sidebar"
             data-slot="sidebar-inner"
           >
@@ -443,9 +474,18 @@ function Sidebar({
           </div>
         </div>
       </div>
-      {offcanvasCollapsed && side === "left" && resolvedResizable?.collapseOnResize && (
-        <SidebarRestoreHandle options={resolvedResizable} />
-      )}
+      {offcanvasCollapsed && hoverReveal ? (
+        <HoverRevealZone
+          className="fixed inset-y-0 z-41"
+          ref={hoverReveal.zoneRef}
+          side={side}
+          visible={hidden}
+        />
+      ) : null}
+      {offcanvasCollapsed &&
+        !hoverReveal &&
+        side === "left" &&
+        resolvedResizable?.collapseOnResize && <SidebarRestoreHandle options={resolvedResizable} />}
     </SidebarInstanceContext>
   );
 }
@@ -723,7 +763,7 @@ function SidebarRail({
         /* A collapsed offcanvas rail overlaps the native scrollbar on Windows and Linux. */
         "-translate-x-1/2 group-data-[side=left]:-right-4 absolute inset-y-0 z-20 hidden w-4 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[side=right]:left-0 sm:flex [[data-collapsible=offcanvas][data-state=collapsed]_&]:pointer-events-none",
         "[[data-panel-animations=true]_&]:transition-all [[data-panel-animations=true]_&]:[transition-duration:var(--panel-animation-duration)] [[data-panel-animations=true]_&]:ease-out",
-        "touch-none",
+        "touch-none [[data-revealed]_&]:hidden",
         canResize
           ? "cursor-col-resize"
           : "in-data-[side=left]:cursor-w-resize in-data-[side=right]:cursor-e-resize [[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
@@ -1043,5 +1083,6 @@ export {
   useMobileSidebarSheetMounted,
   useSidebar,
   useSidebarMobile,
+  useSidebarShown,
   useSidebarVisibility,
 };

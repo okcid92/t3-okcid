@@ -13,9 +13,11 @@ export type ProgressDay = typeof ProgressDay.Type;
 export const ProgressDays = Schema.Record(Schema.String, ProgressDay);
 export type ProgressDays = typeof ProgressDays.Type;
 
-export type QuestMetric = keyof ProgressDay | "activeDays";
+export type QuestMetric = keyof ProgressDay | "activeDays" | "dailyQuests";
 
 export interface Quest {
+  /** Names the quest and its day or week, so each one is announced once. */
+  readonly id: string;
   readonly metric: QuestMetric;
   readonly target: number;
   readonly current: number;
@@ -25,27 +27,41 @@ export interface Quest {
 
 const DAY_MS = 86_400_000;
 const ACTIVE_DAY_XP = 10;
-const WEEK_TARGET = 5;
 const NO_ACTIVITY: ProgressDay = { answers: 0, sessions: 0, models: 0, outputTokens: 0 };
 
-const DAILY_TIERS: ReadonlyArray<ReadonlyArray<readonly [keyof ProgressDay, number, number]>> = [
-  [
-    ["answers", 50, 20],
-    ["answers", 150, 30],
-    ["answers", 300, 40],
-  ],
-  [
-    ["outputTokens", 100_000, 20],
-    ["models", 2, 20],
-    ["outputTokens", 500_000, 40],
-    ["outputTokens", 250_000, 30],
-  ],
-  [
-    ["sessions", 2, 20],
-    ["sessions", 3, 30],
-  ],
+type QuestGoal<Metric> = readonly [metric: Metric, target: number, xp: number];
+
+const DAILY_GOALS: ReadonlyArray<QuestGoal<keyof ProgressDay>> = [
+  ["answers", 10, 10],
+  ["answers", 50, 20],
+  ["answers", 150, 30],
+  ["answers", 300, 40],
+  ["outputTokens", 25_000, 10],
+  ["outputTokens", 100_000, 20],
+  ["outputTokens", 250_000, 30],
+  ["outputTokens", 500_000, 40],
+  ["sessions", 2, 20],
+  ["sessions", 3, 30],
+  ["sessions", 5, 40],
+  ["models", 2, 20],
 ];
-const WEEK_XP = 100;
+
+const WEEKLY_GOALS: ReadonlyArray<
+  QuestGoal<"activeDays" | "dailyQuests" | "answers" | "outputTokens">
+> = [
+  ["activeDays", 3, 50],
+  ["activeDays", 5, 100],
+  ["activeDays", 7, 150],
+  ["answers", 300, 50],
+  ["answers", 1000, 100],
+  ["answers", 2500, 150],
+  ["outputTokens", 500_000, 50],
+  ["outputTokens", 2_000_000, 100],
+  ["outputTokens", 5_000_000, 150],
+  ["dailyQuests", 15, 50],
+  ["dailyQuests", 35, 100],
+  ["dailyQuests", 60, 150],
+];
 
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T00:00:00Z`) / DAY_MS);
 export const shiftDay = (day: string, by: number) =>
@@ -142,23 +158,48 @@ export function weekOf(today: string): readonly string[] {
   return Array.from({ length: 7 }, (_, index) => shiftDay(monday, index));
 }
 
-export function dailyQuests(days: ProgressDays, day: string): readonly Quest[] {
-  const activity = days[day] ?? NO_ACTIVITY;
-  return DAILY_TIERS.map((tiers) => {
-    const [metric, target, xp] = tiers[dayNumber(day) % tiers.length]!;
-    const current = activity[metric];
-    return { metric, target, xp, current: Math.min(current, target), done: current >= target };
-  });
+const questsFrom = <Metric extends QuestMetric>(
+  period: string,
+  goals: ReadonlyArray<QuestGoal<Metric>>,
+  progress: Readonly<Record<Metric, number>>,
+): readonly Quest[] =>
+  goals.map(([metric, target, xp]) => ({
+    id: `${period}:${metric}:${target}`,
+    metric,
+    target,
+    xp,
+    current: Math.min(progress[metric], target),
+    done: progress[metric] >= target,
+  }));
+
+export const dailyQuests = (days: ProgressDays, day: string) =>
+  questsFrom(day, DAILY_GOALS, days[day] ?? NO_ACTIVITY);
+
+export function weeklyQuests(days: ProgressDays, today: string): readonly Quest[] {
+  const week = weekOf(today);
+  const progress = { activeDays: 0, dailyQuests: 0, answers: 0, outputTokens: 0 };
+  for (const day of week) {
+    if (!isActiveDay(days, day)) continue;
+    progress.activeDays += 1;
+    progress.dailyQuests += dailyQuests(days, day).filter((quest) => quest.done).length;
+    progress.answers += days[day]!.answers;
+    progress.outputTokens += days[day]!.outputTokens;
+  }
+  return questsFrom(`week-${week[0]}`, WEEKLY_GOALS, progress);
 }
 
-export function weeklyQuest(days: ProgressDays, today: string): Quest {
-  const current = weekOf(today).filter((day) => isActiveDay(days, day)).length;
+/** Open quests first, the closest to done on top. */
+export const sortQuests = (quests: readonly Quest[]) =>
+  quests.toSorted(
+    (a, b) => Number(a.done) - Number(b.done) || b.current / b.target - a.current / a.target,
+  );
+
+/** `known` is null the first time: what was already done then is history, not news. */
+export function questAnnouncements(known: readonly string[] | null, quests: readonly Quest[]) {
+  const done = quests.filter((quest) => quest.done);
   return {
-    metric: "activeDays",
-    target: WEEK_TARGET,
-    xp: WEEK_XP,
-    current: Math.min(current, WEEK_TARGET),
-    done: current >= WEEK_TARGET,
+    fresh: known === null ? [] : done.filter((quest) => !known.includes(quest.id)),
+    announced: done.map((quest) => quest.id),
   };
 }
 
@@ -171,7 +212,7 @@ export function levelOf(days: ProgressDays) {
     for (const quest of dailyQuests(days, day)) if (quest.done) xp += quest.xp;
   }
   for (const monday of new Set(active.map((day) => weekOf(day)[0]!))) {
-    if (weeklyQuest(days, monday).done) xp += WEEK_XP;
+    for (const quest of weeklyQuests(days, monday)) if (quest.done) xp += quest.xp;
   }
   let level = 1;
   let floor = 0;
@@ -180,4 +221,23 @@ export function levelOf(days: ProgressDays) {
     level += 1;
   }
   return { level, xp: xp - floor, needed: level * 100 };
+}
+
+export interface ContributionDay {
+  readonly day: string;
+  readonly level: number;
+  readonly count: number;
+}
+
+export const CONTRIBUTION_WEEKS = 16;
+
+/** The last weeks as columns that start on Sunday, like GitHub's own graph. */
+export function contributionGrid(days: readonly ContributionDay[]) {
+  const weekday = (day: number) => (((day + 4) % 7) + 7) % 7;
+  const last = Math.max(...days.map(({ day }) => dayNumber(day)));
+  const first = last - weekday(last) - (CONTRIBUTION_WEEKS - 1) * 7;
+  return days.flatMap((entry) => {
+    const offset = dayNumber(entry.day) - first;
+    return offset < 0 ? [] : [{ ...entry, column: Math.floor(offset / 7), row: offset % 7 }];
+  });
 }

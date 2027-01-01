@@ -559,6 +559,7 @@ it("lists a linked issue when the project root is not a repository", async () =>
 it("gives screen readers the context row's details in its name, on an element with a role", async () => {
   await using _screen = await render(
     <ThreadDetailsContext
+      claudeSessionId={null}
       usage={{
         usedTokens: 91_325,
         maxTokens: 1_000_000,
@@ -574,8 +575,7 @@ it("gives screen readers the context row's details in its name, on an element wi
     />,
   );
 
-  const row = page.getByLabelText(/^Context: 9% used/);
   // NVDA browse mode ignores the name of an element without a role.
-  await expect.element(row).toHaveAttribute("role");
+  const row = page.getByRole("button", { name: /^Context: 9% used/ });
   await expect.element(row).toHaveAccessibleName(/cached.*output.*compact/i);
 });

@@ -21,9 +21,15 @@ vi.mock(import("./Sidebar"), () => ({ default: (() => null) as never }));
 
 import { AppSidebarLayout } from "./AppSidebarLayout";
 
+function pinSidebar() {
+  localStorage.setItem("okcid_floating_sidebar_pinned", "true");
+  return { [Symbol.dispose]: () => localStorage.removeItem("okcid_floating_sidebar_pinned") };
+}
+
 describe("sidebar toggle shortcut", () => {
   it("leaves the key to a focused terminal when its rule excludes terminalFocus", async () => {
     await page.viewport(1280, 800);
+    using _pinned = pinSidebar();
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     await using screen = await render(
       <AppSidebarLayout>
@@ -46,13 +52,14 @@ describe("sidebar toggle shortcut", () => {
 
   it("aligns the sidebar toggle icon with the sidebar icon column on Linux", async () => {
     await page.viewport(1280, 800);
+    using _pinned = pinSidebar();
     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
     document.documentElement.classList.add("wco");
     const previousFontSize = document.documentElement.style.fontSize;
     try {
       await using screen = await render(
         <AppSidebarLayout>
-          <div className="fixed bottom-0 left-0 w-64">
+          <div className="fixed bottom-0 left-2 w-64 max-md:left-0">
             <SidebarFooter>
               <SidebarMenu className="flex-row items-center">
                 <SidebarMenuItem>
