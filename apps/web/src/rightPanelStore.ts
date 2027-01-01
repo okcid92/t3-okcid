@@ -110,7 +110,7 @@ export type RightPanelSurface =
       url?: string;
     }
   /**
-   * A thread of the panel's environment shown beside it: a side chat or a subagent. Which one is
+   * A thread of the panel's environment shown beside it: a side chat, a subagent or any other. Which is
    * the thread's own lineage, so the surface only names it.
    */
   | ThreadSurface

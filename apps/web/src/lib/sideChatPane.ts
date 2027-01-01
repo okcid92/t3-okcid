@@ -11,6 +11,7 @@ import type { ToolCallDiffTarget } from "../diffPanelStore";
 import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
 import type { useNavigate } from "@tanstack/react-router";
 
+import { writePreviewPanelWidth } from "../hooks/usePreviewPanelInlineSize";
 import { getClientSettings } from "../hooks/useSettings";
 import { linkedThreadRouteParams } from "../linkedThreadSurface";
 import { isElementOfAnyWindow } from "./ownerWindow";
@@ -61,7 +62,7 @@ export function resolveThreadOpenRoute(
  * that is not the one the panel belongs to. A thread pop-out shows one conversation, so its panel
  * takes none.
  */
-function canOpenThreadInPanel(
+export function canOpenThreadInPanel(
   threadRef: ScopedThreadRef,
   panelRef: ScopedThreadRef | null,
 ): panelRef is ScopedThreadRef {
@@ -72,6 +73,19 @@ function canOpenThreadInPanel(
     host.threadId !== threadRef.threadId &&
     !isThreadPoppedOut(host)
   );
+}
+
+/** Splits the chat area in two: `panelRef`'s chat keeps one half and `threadRef` takes the other. */
+export function openThreadBeside(threadRef: ScopedThreadRef, panelRef: ScopedThreadRef) {
+  const host = rightPanelHostRef(panelRef);
+  const chatArea = document.querySelector("[data-chat-canvas]");
+  if (chatArea) {
+    writePreviewPanelWidth(
+      getClientSettings().sharedPanelWidth ? null : host,
+      (window.innerWidth - chatArea.getBoundingClientRect().left) / 2,
+    );
+  }
+  useRightPanelStore.getState().openThread(host, threadRef.threadId);
 }
 
 /**

@@ -1,6 +1,13 @@
 import { useState } from "react";
 
-import { type ResizableWidthHandlers, useResizableWidth } from "./useResizableWidth";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+
+import {
+  type ResizableWidthHandlers,
+  useResizableWidth,
+  writeResizableWidth,
+} from "./useResizableWidth";
 import { observeResize } from "../lib/observeResize";
 
 export interface PreviewPanelInlineSize {
@@ -16,6 +23,18 @@ const PREVIEW_PANEL_MAX_WIDTH_FRACTION = 0.7;
 /** Below this, the sibling chat column's composer overflows. */
 const SIBLING_COLUMN_MIN_WIDTH = 360;
 const PREVIEW_PANEL_DEFAULT_WIDTH = 540;
+
+export const previewPanelWidthKey = (threadKey: string) =>
+  `${PREVIEW_PANEL_WIDTH_STORAGE_KEY}:${threadKey}`;
+
+/** Null writes the width every thread shares. */
+export const writePreviewPanelWidth = (threadRef: ScopedThreadRef | null, width: number) =>
+  writeResizableWidth(
+    threadRef === null
+      ? PREVIEW_PANEL_WIDTH_STORAGE_KEY
+      : previewPanelWidthKey(scopedThreadKey(threadRef)),
+    Math.round(width),
+  );
 
 export function usePreviewPanelInlineSize(
   options: {

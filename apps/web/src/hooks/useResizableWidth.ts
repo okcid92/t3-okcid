@@ -8,6 +8,11 @@ import { useStableCallback } from "./useStableCallback";
 // Null while no width is saved, so an unsaved width survives a responsive default changing.
 const StoredWidthSchema = Schema.NullOr(Schema.Finite);
 
+/** Saves a width as if the user had dragged to it; the hook clamps it to the space there is. */
+export const writeResizableWidth = (storageKey: string, width: number) =>
+  // A width storage rejects still applies for this session.
+  writeLocalStorageValue(storageKey, width, null, StoredWidthSchema, { keepRejected: true });
+
 /** The host must size itself from this custom property. */
 export const RESIZABLE_WIDTH_PROPERTY = "--resizable-width";
 
@@ -49,12 +54,6 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
   });
   const currentStorageKey = useStableCallback(() => storageKey);
 
-  const commitWidth = (nextStorageKey: string, nextWidth: number) =>
-    // A width storage rejects still applies for this session.
-    writeLocalStorageValue(nextStorageKey, nextWidth, null, StoredWidthSchema, {
-      keepRejected: true,
-    });
-
   const drag = useResizeDrag<HTMLElement>((event) => {
     const host = event.currentTarget.parentElement;
     // Disable drag transitions through transition-property; the host renders transition-duration.
@@ -72,7 +71,7 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
         return nextWidth;
       },
       finish(finalWidth, moved) {
-        if (moved) commitWidth(startStorageKey, finalWidth);
+        if (moved) writeResizableWidth(startStorageKey, finalWidth);
         if (!moved || currentStorageKey() !== startStorageKey) restoreWidth(host);
       },
       cleanup(committed) {
@@ -90,7 +89,7 @@ export function useResizableWidth(options: UseResizableWidthOptions): {
 
   return {
     width: clampedWidth,
-    setWidth: (value) => commitWidth(storageKey, clamp(value)),
+    setWidth: (value) => writeResizableWidth(storageKey, clamp(value)),
     handlers: {
       ref: drag.ref,
       onPointerDown: drag.onPointerDown,

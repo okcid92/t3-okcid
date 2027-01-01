@@ -277,6 +277,7 @@ import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
+import { previewPanelWidthKey } from "~/hooks/usePreviewPanelInlineSize";
 import { isInSideChatPane, type SideChatParentPanel } from "~/lib/sideChatPane";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
@@ -4982,7 +4983,9 @@ export default function ChatView(props: ChatViewProps) {
           workspaceLayoutElement={workspaceLayoutElement}
           // `undefined` selects the hook's single app-wide key.
           widthStorageKey={
-            settings.sharedPanelWidth ? undefined : `t3code:preview-panel-width:${activeThreadKey}`
+            settings.sharedPanelWidth || activeThreadKey === null
+              ? undefined
+              : previewPanelWidthKey(activeThreadKey)
           }
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
           onCloseSheet={closePreviewPanelStable}

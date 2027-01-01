@@ -9,6 +9,7 @@ import type { MessageResolver } from "../i18n/messages";
 export type ThreadActionMenuId =
   | "find"
   | "popout"
+  | "open-beside"
   | "new-thread-on-branch"
   | "turn-into-project"
   | "project-settings"
@@ -155,6 +156,8 @@ export type SidebarThreadMenuState = Omit<
   "canFind" | "autoSettleEnabled" | "groups" | "supports"
 > & {
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
+  /** Another thread of the same machine is open, so this one fits next to it. */
+  readonly canOpenBeside?: boolean;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
 };
@@ -169,6 +172,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "organize",
     "hand-off",
     "popout",
+    "open-beside",
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
@@ -492,6 +496,9 @@ export function buildSidebarThreadMenuItems(
       ),
     ],
     [
+      ...(state.canOpenBeside
+        ? [{ id: "open-beside" as const, label: resolve(msg("Open side by side")) }]
+        : []),
       ...(state.canPopout
         ? [
             {
